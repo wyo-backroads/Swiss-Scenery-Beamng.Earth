@@ -2,6 +2,22 @@
 
 This source integration targets BeamNG.Earth **1.10.1-beta**. It integrates Swiss scenery into the existing tile generators for a countrywide drive. You need a BeamNG.Earth source checkout containing `VERSION`, `start.py`, `server/`, and `mod/beamng_earth/`.
 
+## v0.4.3 Swiss exits, junction signs, and the Evionnaz wall
+
+Swiss motorway sign tiles now use BeamNG.Earth's exit placement pipeline. Recorded ramp destinations drive blue exit boards and ramp markers. Advance boards can use a steel gantry where both footings clear the generated road. Through panels are green. Martigny-Fully exit 21 has a bundled fallback based on its mapped A9 and ramp geometry, with road-relative placement at runtime. Elsewhere, exits depend on available sign records and suitable geometry.
+
+At non-motorway junctions, Swiss turn directions use blue arrow-shaped signs. Detected mapped roundabouts with multiple destinations use diagram boards. The regular direction function supplies destination names where map topology allows. Long-distance through signs can still use the upstream renderer.
+
+The Evionnaz noise wall trace from the pilot is now available through the national tile generator, including when the residential inference finds no run. Mapped walls take priority, and proposed panels still check roadway clearance. The rest of Switzerland continues to use mapped or inferred wall placement.
+
+Upgrade from v0.4.0–v0.4.2 using the uninstall and reinstall steps below. Enable the companion app's **Highway signs** and **Direction signs**. For an isolated national test, disable the standalone pilot to avoid seeing both sets of props.
+
+- A9 Exit 21. Start northwest of `46.119844, 7.068097` and drive southeast toward Martigny-Fully.
+- Fully junctions. Follow the ramp toward Avenue de Fully near `46.11283, 7.07787`.
+- Evionnaz. Start near `46.17832, 7.02638` and look toward the west verge of the A9.
+
+The mapped exit approach and ramp use OpenStreetMap data. Wall reference sources are recorded in `swiss_corridors.json`. [OpenStreetMap attribution and license](https://www.openstreetmap.org/copyright)
+
 ## v0.4.2 motorway noise walls
 
 The scenery can now infer transparent noise walls along Swiss motorways when at least three mapped homes are clustered within 110 m on the same side. It reuses BeamNG.Earth's guardrail placement helpers to check lane clearance, sample ground height and keep panel ownership consistent between tiles. Generated runs are at least 20 m long. They leave gaps for interchanges, bridges, footprints, nearby mapped walls and steep grade changes. These are inferred scenery placements.

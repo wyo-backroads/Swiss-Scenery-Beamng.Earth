@@ -18,20 +18,62 @@ def motorway(spec):
     return spec is not None and spec.kind == "paved" and spec.cls == "motorway" and spec.width > 0
 
 
+def mapped_centres(props):
+    centres = []
+    for row in props:
+        if len(row) >= 8 and row[0] in {"ch_noisewall", fences.G_WALL}:
+            angle = np.radians(row[4])
+            normal = np.array([np.cos(angle), np.sin(angle)])
+            centres.append(np.asarray(row[1:3]) + fences.WALL_ACROSS * normal
+                           + fences.WALL_ALONG * np.array([-normal[1], normal[0]]))
+    return np.asarray(centres)
+
+
+def surveyed(frame, box, elev, roads, props):
+    from swisssigns import corridors
+
+    x0, y0, x1, y1 = box
+    mapped = mapped_centres(props)
+    output = []
+    for run in corridors()["walls"]:
+        lat = np.array([p["lat"] for p in run["points"]])
+        lon = np.array([p["lon"] for p in run["points"]])
+        x, y, _ = frame.geodetic_to_enu(lat, lon, 0.)
+        if max(x) < x0 or min(x) >= x1 or max(y) < y0 or min(y) >= y1:
+            continue
+        stations = [(q, t) for q,t in fences._centres(np.c_[x,y], STEP_M)
+                    if x0 <= q[0] < x1 and y0 <= q[1] < y1]
+        if not stations:
+            continue
+        points, tangent = map(np.asarray, zip(*stations))
+        clear = np.ones(len(points), dtype=bool)
+        if len(mapped):
+            clear &= (np.linalg.norm(points[:, None] - mapped[None], axis=2) >= 5).all(1)
+        segments = guardrails._road_segments(roads)
+        for sample in (points, points - tangent * STEP_M / 2, points + tangent * STEP_M / 2):
+            clear &= droprails._clear(sample, segments, .25)
+        height = droprails._ground(frame, elev, points)
+        for i in np.flatnonzero(clear & np.isfinite(height)):
+            px, py, yaw = fences._place(fences.G_WALL, points[i], tangent[i])
+            output.append(["ch_noisewall", px, py, float(height[i] - .10), yaw, 1., fences.WALL_H, 0.])
+    return output
+
+
 def rows(frame, tx, ty, md, box, elev, roads, decks, props):
     """Run only for Swiss motorway tiles and use buildings from neighbouring tiles too."""
     from buildings import near_rings
 
     x0, y0, x1, y1 = box
-    if not any(motorway(row[1]) for row in roads):
-        return []
     if not swissnational.contains(frame, (x0 + x1) / 2, (y0 + y1) / 2):
         return []
+    known = surveyed(frame, box, elev, roads, props)
+    if not any(motorway(row[1]) for row in roads):
+        return known
     rings = near_rings(frame, tx, ty, md, margin=HOME_REACH_M + 50, classes=HOME_CLASSES)
     if len(rings) < MIN_HOMES:
-        return []
+        return known
     obstacles = near_rings(frame, tx, ty, md, margin=30)
-    return panels(frame, box, elev, roads, decks, props, [r.mean(axis=0) for r in rings], obstacles)
+    return known + panels(frame, box, elev, roads, decks, [*props, *known], [r.mean(axis=0) for r in rings], obstacles)
 
 
 def panels(frame, box, elev, roads, decks, props, homes, rings=()):
@@ -42,16 +84,7 @@ def panels(frame, box, elev, roads, decks, props, homes, rings=()):
         return []
     carriageways = guardrails._road_segments(roads)
     deck_segments = guardrails._deck_segments(decks)
-    mapped = []
-    for row in props:
-        if row[0] in {"ch_noisewall", fences.G_WALL}:
-            if len(row) < 8:
-                continue
-            angle = np.radians(row[4])
-            normal = np.array([np.cos(angle), np.sin(angle)])
-            mapped.append(np.asarray(row[1:3]) + fences.WALL_ACROSS * normal
-                          + fences.WALL_ALONG * np.array([-normal[1], normal[0]]))
-    mapped = np.asarray(mapped)
+    mapped = mapped_centres(props)
     x0, y0, x1, y1 = box
     out = []
     seen = set()

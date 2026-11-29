@@ -26,9 +26,9 @@ def changes(root):
     end = bld.index("\ndef bridge_footprints", start)
     bld = bld[:start] + replace(bld[start:end], "        bx = f.boxes(frame)\n        for i in range(len(f)):",
         "        tags = f.attrs.get('class') if classes is not None else None\n"
-        "        if classes is not None and tags is None:\n            continue\n"
+        "        subtypes = f.attrs.get('subtype') if classes is not None else None\n"
         "        bx = f.boxes(frame)\n        for i in range(len(f)):\n"
-        "            if tags is not None and str(tags[i]).lower() not in classes:\n                continue") + bld[end:]
+        "            if classes is not None and not any(col is not None and str(col[i]).lower() in classes for col in (tags, subtypes)):\n                continue") + bld[end:]
     files["server/swissnoise.py"] = (HERE / "swissnoise.py").read_bytes()
     files["server/buildings.py"] = bld
     files["server/swissstyles.py"] = (HERE / "swissstyles.py").read_bytes()
@@ -77,6 +77,70 @@ def changes(root):
         '    with gzip.open(os.path.join(DATA, "swiss_places.json.gz"), "rt", encoding="utf-8") as swiss:\n'
         '        doc["places"].extend(json.load(swiss))\n'
         '    return Places(doc)')
+    files["server/swisssigns.py"] = (HERE / "swisssigns.py").read_bytes()
+    files["server/data/swiss_corridors.json"] = (HERE / "swiss_corridors.json").read_bytes()
+    stream = source("server/signstream.py")
+    stream = replace(stream, '    if not (WORLD or us or french):',
+        '    import swissnational\n    swiss = swissnational.contains(frame, (x0+x1)/2, (y0+y1)/2)\n'
+        '    if not (WORLD or us or french or swiss):')
+    stream = replace(stream, 'out_dir=out_dir, vfs_dir=vfs_dir, faces=dir_faces)',
+        'out_dir=out_dir, vfs_dir=vfs_dir, faces=dir_faces, swiss=swiss)')
+    files["server/signstream.py"] = replace(stream, 'merges = None if french else', 'merges = None if french or swiss else')
+    highways = source("server/highwaysigns.py")
+    highways = replace(highways, 'out_dir=None, vfs_dir=None, faces=None):',
+        'out_dir=None, vfs_dir=None, faces=None, swiss=False):')
+    highways = replace(highways, '        objects = tile_objects(source, frame, tx, ty)',
+        '        objects = tile_objects(source, frame, tx, ty)\n'
+        '        if swiss:\n            import swisssigns\n'
+        '            x0,y0,x1,y1 = box\n'
+        '            objects = swisssigns.exit_records(frame, (x0-2000,y0-2000,x1+2000,y1+2000), objects)')
+    highways = replace(highways, 'exits, overheads = guide_layout(frame, objects, context, box, elev, chunks, left_hand, mph)',
+        'exits, overheads = guide_layout(frame, objects, context, box, elev, chunks, left_hand, False if swiss else mph, swiss=swiss)\n'
+        '        if swiss:\n            import swissnational\n'
+        '            exits = [o for o in exits if swissnational.contains(frame, *o["centre"][:2])]\n'
+        '            overheads = [o for o in overheads if swissnational.contains(frame, *o["centre"][:2])]\n'
+        '            for o in exits:\n                if o["id"] == "ch-survey-exit-21": o["language"] = "fr"\n'
+        '            return swisssigns.highways(exits, overheads, (box[0], box[1], 0.)), None')
+    highways = replace(highways, 'def guide_layout(frame, objects, context, box, elev, chunks=(), left_hand=False, mph=True):',
+        'def guide_layout(frame, objects, context, box, elev, chunks=(), left_hand=False, mph=True, swiss=False):')
+    highways = replace(highways, '            paired.extend(throughsigns.place(frame, [obj], pavements, area, elev, chunks, mph,\n                                             allow_outside=replaces))',
+        '            assemblies = throughsigns.place(frame, [obj], pavements, area, elev, chunks, mph, allow_outside=replaces)\n'
+        '            if swiss and not assemblies:\n                import swisssigns\n'
+        '                gantry = swisssigns.gantry(frame, obj, placed, pavements, area, elev, chunks)\n'
+        '                if gantry is not None: assemblies.append(gantry)\n            paired.extend(assemblies)')
+    files["server/highwaysigns.py"] = highways
+    dirs = files["server/dirsigns.py"]
+    dirs = replace(dirs, '    rows, seen, keys = {}, set(), []',
+        '    rows, seen, keys = {}, set(), []\n    ring_points = []\n'
+        '    import swissnational, swisssigns, signmesh, plazas\n'
+        '    is_swiss = swissnational.contains(frame, (x0+x1)/2, (y0+y1)/2)\n'
+        '    swiss_mesh = signmesh.Mesh((x0,y0,0.))')
+    dirs = replace(dirs, '        keys.append(key)\n        for fid, row',
+        '        keys.append(key)\n        if is_swiss:\n'
+        '            for i in range(len(feats)):\n                if roads.is_ring(feats, i):\n'
+        '                    for part in feats.parts(i):\n                        if len(part) and len(part[0]):\n'
+        '                            ll = np.asarray(part[0])\n'
+        '                            e, n, _ = frame.geodetic_to_enu(ll[:,1], ll[:,0], 0.)\n'
+        '                            ring_points.extend(np.c_[e,n])\n        for fid, row')
+    dirs = replace(dirs, '        style = st["countries"].get(cc)',
+        '        swiss_board = is_swiss and swissnational.contains(frame, b[0], b[1])\n'
+        '        style = st["countries"].get("CH" if swiss_board else cc)')
+    dirs = replace(dirs, '        plate_keys = sorted',
+        '        if swiss_board and int(b[7]) != 2:\n'
+        '            jx,jy,_ = frame.geodetic_to_enu(b[9], b[8], 0.)\n'
+        '            is_ring = bool(ring_points) and np.min(np.linalg.norm(np.asarray(ring_points)-[jx,jy],axis=1)) < 24.\n'
+        '            zz = exitsigns._ground_z(frame, elev, b[:2])\n'
+        '            if np.isfinite(zz) and swisssigns.local(swiss_mesh, (b[0], b[1], zz), b[2:4], content, is_ring):\n'
+        '                continue\n        plate_keys = sorted')
+    dirs = replace(dirs, '    if not keep:\n        return None, {}\n    pts =',
+        '    if not keep:\n        return swisssigns.result(swiss_mesh), faces\n    pts =')
+    files["server/dirsigns.py"] = replace(dirs, '    if not len(t):\n        return None, {}\n    return (p, t, uv, materials, mi), faces',
+        '    return plazas.merge((p, t, uv, materials, mi) if len(t) else None, swisssigns.result(swiss_mesh)), faces')
+    face = source("server/frroadmesh.py")
+    face = replace(face, 'def roundabout(mesh, position, travel, layout):', 'def roundabout(mesh, position, travel, layout, swiss=False):')
+    face = replace(face, 'board(mesh, w, h, bottom + h / 2, sm.WHITE, r=.035)', 'board(mesh, w, h, bottom + h / 2, sm.BLUE if swiss else sm.WHITE, r=.035)')
+    face = replace(face, 'mesh.face(sm.BLACK, [(x, -.035, z) for x, z in p])', 'mesh.face(sm.WHITE if swiss else sm.BLACK, [(x, -.035, z) for x, z in p])')
+    files["server/frroadmesh.py"] = replace(face, 'white=bg is not None,', 'white=swiss or bg is not None,')
     for name, frame in (("server/earthd.py", "anchor.frame"), ("server/blockworker.py", "frame")):
         body = source(name)
         old = "roadmeshmod.tunnel(chunks, (x0, y0, 0.0), rwalls)"
@@ -149,7 +213,7 @@ def run(root, mode):
     files = changes(root)
     originals = {name: (root / name).read_bytes() if (root / name).exists() else None for name in files}
     for name, data in originals.items():
-        if data is not None and (name.startswith(ASSETS) or name in {"server/swissnational.py", "server/swissnoise.py", "server/swissstyles.py", "server/data/swiss_places.json.gz"}):
+        if data is not None and (name.startswith(ASSETS) or name in {"server/swissnational.py", "server/swissnoise.py", "server/swisssigns.py", "server/swissstyles.py", "server/data/swiss_places.json.gz", "server/data/swiss_corridors.json"}):
             raise ValueError(f"Existing custom file at {name}.")
     if mode == "check":
         print(f"Verified {len(files)} installation paths without writing.")
