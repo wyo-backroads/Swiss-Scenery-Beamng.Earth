@@ -6,7 +6,14 @@ This source integration targets BeamNG.Earth **1.10.1-beta**. It integrates Swis
 
 1. Close BeamNG and the BeamNG.Earth companion app.
 2. If the earlier Swiss building patch is installed, use that release's installer with `--uninstall` first.
-3. Extract this ZIP. Run `python national.py "path/to/BeamNG.Earth" --check` and then `python national.py "path/to/BeamNG.Earth"`.
+3. Extract the ZIP and open PowerShell in the extracted folder. If File Explorer hides extensions, `national.py` appears as **national** with type **Python File**. Use its full name in PowerShell. In Windows 11, **View → Show → File name extensions** displays the full filenames.
+
+   ```powershell
+   py .\national.py "C:\path\to\BeamNG.Earth" --check
+   py .\national.py "C:\path\to\BeamNG.Earth"
+   ```
+
+   Replace the example path with your BeamNG.Earth source folder. If your Python command is `python`, use it in place of `py`. Run `national.py` for this package. The other Python files are imported by the installer or companion app.
 4. Launch BeamNG.Earth from the patched checkout and install or refresh the game mod from that checkout so the game receives the added materials and wall panel.
 5. Enable **French and European road scenery**, **Road signs**, **Direction signs**, and **Town signs**. For source launches the building integration can also be enabled with `BNE_CH_SCENERY=on`. The road sign and direction sign flags are `BNE_ROADSIGNS=on` and `BNE_DIRSIGNS=on`.
 6. Restart the companion app and open **Freeroam → BeamNG.Earth**.
