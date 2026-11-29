@@ -1,0 +1,25 @@
+# Swiss Scenery for BeamNG.Earth
+
+This source integration targets BeamNG.Earth **1.10.1-beta**. It integrates Swiss scenery into the existing tile generators for a countrywide drive. You need a BeamNG.Earth source checkout containing `VERSION`, `start.py`, `server/`, and `mod/beamng_earth/`.
+
+## Setup
+
+1. Close BeamNG and the BeamNG.Earth companion app.
+2. If the earlier Swiss building patch is installed, use that release's installer with `--uninstall` first.
+3. Extract this ZIP. Run `python national.py "path/to/BeamNG.Earth" --check` and then `python national.py "path/to/BeamNG.Earth"`.
+4. Launch BeamNG.Earth from the patched checkout and install or refresh the game mod from that checkout so the game receives the added materials and wall panel.
+5. Enable **French and European road scenery**, **Road signs**, **Direction signs**, and **Town signs**. For source launches the building integration can also be enabled with `BNE_CH_SCENERY=on`. The road sign and direction sign flags are `BNE_ROADSIGNS=on` and `BNE_DIRSIGNS=on`.
+6. Restart the companion app and open **Freeroam → BeamNG.Earth**.
+
+Run `python national.py "path/to/BeamNG.Earth" --uninstall` to restore the original files. The installer keeps a backup and checks it before restoring. Refresh the game mod from the restored checkout afterward.
+
+## National coverage
+
+- Generated Swiss houses, hotels, apartment lodges and warehouses use the authored larch, limewash, rubble, roof, shutter and warehouse materials where appropriate. The meshes follow actual mapped outlines and heights. Exact handcrafted landmark meshes remain available in the separate pilot ZIP, along with its existing test placements.
+- Mapped non-concrete retaining walls use the Swiss rubble finish. Mapped sound walls use the transparent panel model and the upstream wall placement and deck-height logic.
+- Swiss town entry faces use the upstream Swiss plate layout with blue backgrounds and local place names. This build uses blue on local approaches as requested. Swiss local-road entry signs in the real world can also be white.
+- The ordinary road sign generator enables 17 Swiss-compatible priority, warning, restriction, mandatory and information roles. The direction renderer supports green motorway, blue main-road and white local boards where routes and destinations are available. The content and placement depend on the source map. Bespoke motorway exits, EV countdown signs, garage boards and other individual faces remain limited to the pilot locations. A nationwide survey of all signs is outside this build's coverage.
+
+The separate pilot ZIP streams its sign props within 1,800 m and retains them to 2,100 m. BeamNG.Earth still needs terrain collision available before an unplaced prop can appear. The national scope is in this source package. The pilot ZIP works as a standalone mod on the normal BeamNG.Earth release.
+
+The installer, package, building geometry and Lua streaming behavior have offline checks. A live drive is needed to verify final appearance, terrain alignment, and streaming across multiple Swiss regions.
