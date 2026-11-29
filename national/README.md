@@ -2,6 +2,16 @@
 
 This source integration targets BeamNG.Earth **1.10.1-beta**. It integrates Swiss scenery into the existing tile generators for a countrywide drive. You need a BeamNG.Earth source checkout containing `VERSION`, `start.py`, `server/`, and `mod/beamng_earth/`.
 
+## v0.4.1 update
+
+This version adds 7,869 Swiss places to the direction-sign destination list, keeps GeoNames place names in their local spelling, and recognizes stone walls mapped as either `wall` or `retaining_wall`. It also loads the noise-wall materials when roadside props load.
+
+If v0.4.0 is already installed, close BeamNG and its companion app. Run the new package's `national.py` with `--uninstall` using the same BeamNG.Earth source path, then run it again without `--uninstall`. Launch `start.py` from that checkout to refresh the game mod. Enable **Direction signs** before testing.
+
+Direction boards depend on eligible road junctions and destination selection. Try the approaches to Martigny near `46.11283, 7.07787`. National walls still depend on mapped infrastructure. For the hand-placed Evionnaz noise wall and Chermignon retaining wall shown in the pilot, install the separate pilot ZIP and use `bneSwissPilot.go("barriers")` and `bneSwissPilot.go("stone_wall")`.
+
+Swiss destination data is derived from the GeoNames Switzerland extract, filtered to populated places and deduplicated by name and approximate location. [GeoNames download](https://download.geonames.org/export/dump/CH.zip) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
 ## Setup
 
 1. Close BeamNG and the BeamNG.Earth companion app.

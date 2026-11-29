@@ -60,6 +60,13 @@ def changes(root):
                      {"network": "ch:regional", "plate": "b"}, {"network": "", "ref": "^A[ ]?[0-9]", "plate": "a"}],
     }
     files["server/data/dirsigns_styles.json"] = json.dumps(directions, indent=2) + "\n"
+    files["server/data/swiss_places.json.gz"] = (HERE / "swiss_places.json.gz").read_bytes()
+    files["server/dirsigns.py"] = replace(source("server/dirsigns.py"),
+        '    return Places(json.loads(gzip.decompress(raw)))',
+        '    doc = json.loads(gzip.decompress(raw))\n'
+        '    with gzip.open(os.path.join(DATA, "swiss_places.json.gz"), "rt", encoding="utf-8") as swiss:\n'
+        '        doc["places"].extend(json.load(swiss))\n'
+        '    return Places(doc)')
     for name, frame in (("server/earthd.py", "anchor.frame"), ("server/blockworker.py", "frame")):
         body = source(name)
         old = "roadmeshmod.tunnel(chunks, (x0, y0, 0.0), rwalls)"
@@ -76,7 +83,12 @@ def changes(root):
     fences = source("server/fences.py")
     files["server/fences.py"] = replace(fences, "        out.append([group, round(px, 2),",
         '        if group == G_WALL:\n            import swissnational\n            if swissnational.contains(frame, p[4], p[5]):\n                group = "ch_noisewall"\n        out.append([group, round(px, 2),')
+    # A mapped stone retaining wall can use either barrier spelling.
+    files["server/fences.py"] = replace(files["server/fences.py"],
+        '    if tags.get("barrier", cls) != "wall" and cls != "wall":',
+        '    if tags.get("barrier", cls) not in {"wall", "retaining_wall"} and cls not in {"wall", "retaining_wall"}:')
     tree = source(LUA + "trees.lua")
+    tree = replace(tree, "local MATERIALS = {", f'local MATERIALS = {{ "{VFS}",')
     files[LUA + "trees.lua"] = replace(tree, "M.GROUP_MAX_M.noisewall = 2000",
         f'M.GROUP_MAX_M.noisewall = 2000\nM.CATALOG.ch_noisewall = {{ {{ "{VFS}/ch_noisewall", 2.4 }} }}\nM.GROUP_MAX_M.ch_noisewall = 2000\nM.ONE_SPELLING.ch_noisewall = true')
     roads = source(LUA + "roads.lua")
@@ -122,7 +134,7 @@ def run(root, mode):
     files = changes(root)
     originals = {name: (root / name).read_bytes() if (root / name).exists() else None for name in files}
     for name, data in originals.items():
-        if data is not None and (name.startswith(ASSETS) or name in {"server/swissnational.py", "server/swissstyles.py"}):
+        if data is not None and (name.startswith(ASSETS) or name in {"server/swissnational.py", "server/swissstyles.py", "server/data/swiss_places.json.gz"}):
             raise ValueError(f"Existing custom file at {name}.")
     if mode == "check":
         print(f"Verified {len(files)} installation paths without writing.")
