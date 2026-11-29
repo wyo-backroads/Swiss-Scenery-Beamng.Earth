@@ -2,6 +2,12 @@
 
 This source integration targets BeamNG.Earth **1.10.1-beta**. It integrates Swiss scenery into the existing tile generators for a countrywide drive. You need a BeamNG.Earth source checkout containing `VERSION`, `start.py`, `server/`, and `mod/beamng_earth/`.
 
+## v0.4.2 motorway noise walls
+
+The scenery can now infer transparent noise walls along Swiss motorways when at least three mapped homes are clustered within 110 m on the same side. It reuses BeamNG.Earth's guardrail placement helpers to check lane clearance, sample ground height and keep panel ownership consistent between tiles. Generated runs are at least 20 m long. They leave gaps for interchanges, bridges, footprints, nearby mapped walls and steep grade changes. These are inferred scenery placements.
+
+If v0.4.0 or v0.4.1 is already installed, close BeamNG and the companion app. From this extracted ZIP, run `national.py` with your existing source checkout path and `--uninstall`, then run it again without `--uninstall`. Launch `start.py` from that same checkout.
+
 ## v0.4.1 update
 
 This version adds 7,869 Swiss places to the direction-sign destination list, keeps GeoNames place names in their local spelling, and recognizes stone walls mapped as either `wall` or `retaining_wall`. It also loads the noise-wall materials when roadside props load.

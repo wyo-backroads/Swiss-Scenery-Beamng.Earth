@@ -20,6 +20,16 @@ def changes(root):
         return (root / name).read_text(encoding="utf-8")
     files = {}
     bld = prepare((root / "server/buildings.py").read_bytes()).decode().replace("\r\n", "\n")
+    hook = "def near_rings(frame, tx, ty, md, margin=2.0, skip=frozenset()):"
+    bld = replace(bld, hook, hook[:-2] + ", classes=None):")
+    start = bld.index("def near_rings(")
+    end = bld.index("\ndef bridge_footprints", start)
+    bld = bld[:start] + replace(bld[start:end], "        bx = f.boxes(frame)\n        for i in range(len(f)):",
+        "        tags = f.attrs.get('class') if classes is not None else None\n"
+        "        if classes is not None and tags is None:\n            continue\n"
+        "        bx = f.boxes(frame)\n        for i in range(len(f)):\n"
+        "            if tags is not None and str(tags[i]).lower() not in classes:\n                continue") + bld[end:]
+    files["server/swissnoise.py"] = (HERE / "swissnoise.py").read_bytes()
     files["server/buildings.py"] = bld
     files["server/swissstyles.py"] = (HERE / "swissstyles.py").read_bytes()
     files["server/swissnational.py"] = (HERE / "swissnational.py").read_bytes()
@@ -75,6 +85,11 @@ def changes(root):
             body = replace(body, "    P.tmesh = roadmeshmod.tunnel", "    import swissnational\n    P.tmesh = roadmeshmod.tunnel")
         else:
             body = replace(body, "import roadmesh as roadmeshmod", "import swissnational\nimport roadmesh as roadmeshmod")
+        indent = "            " if frame == "frame" else "                "
+        mapped = 'roads=near_roads, french=frontage_country == "FR"))'
+        md = "_s.md" if frame == "frame" else "self.mapdata"
+        body = replace(body, mapped, mapped + "\n" + indent + "import swissnoise\n" + indent
+            + f"props.extend(swissnoise.rows({frame}, tx, ty, {md}, box, elev, near_roads, guardrail_decks + rail_decks, props))")
         files[name] = body
     mesh = source("server/roadmesh.py")
     mesh = replace(mesh, '(2, STONE_UV_M)  # (a major road\'s: concrete)',
@@ -134,7 +149,7 @@ def run(root, mode):
     files = changes(root)
     originals = {name: (root / name).read_bytes() if (root / name).exists() else None for name in files}
     for name, data in originals.items():
-        if data is not None and (name.startswith(ASSETS) or name in {"server/swissnational.py", "server/swissstyles.py", "server/data/swiss_places.json.gz"}):
+        if data is not None and (name.startswith(ASSETS) or name in {"server/swissnational.py", "server/swissnoise.py", "server/swissstyles.py", "server/data/swiss_places.json.gz"}):
             raise ValueError(f"Existing custom file at {name}.")
     if mode == "check":
         print(f"Verified {len(files)} installation paths without writing.")
